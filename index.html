@@ -97,7 +97,8 @@ tfoot td{font-weight:500}
 .tx .m{font-size:.9375rem}
 .tx .s{font-size:.75rem;color:var(--text-secondary)}
 .tx .a{text-align:right;white-space:nowrap}
-.badge{display:inline-block;padding:4px 8px;font-size:.6875rem;font-weight:500;letter-spacing:.04em;border-radius:var(--r-sm);background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent)}
+.badge-sage{color:var(--accent-sage)} .badge-brick{color:var(--accent-brick)}
+.badge{display:inline-block;line-height:1.375;padding:4px 8px;font-size:.6875rem;font-weight:500;letter-spacing:.04em;border-radius:var(--r-sm);background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent)}
 .c-Lebensmittel{color:var(--accent-sage)} .c-Pflege{color:var(--accent-petrol)} .c-Transport{color:var(--accent-stroh)} .c-Sonstiges{color:var(--accent-dust)}
 .empty{padding:24px 16px;text-align:center;color:var(--text-secondary);font-size:.875rem}
 
@@ -146,7 +147,8 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;background:var(
 
 <script type="module">
 import { suggestKey } from './worker/match.js';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
+const DEFAULT_API = 'https://ausgaben-api.erol-neziri.workers.dev';
 const SCHEMA_VERSION = 2;
 const KEY = 'wallet-tracker';
 const CATS = ['Lebensmittel', 'Pflege', 'Transport', 'Sonstiges'];
@@ -158,7 +160,7 @@ const SCALE = 50;
 // v1: { tx:[{id,ts,amount,merchant,cat,parts}], rules:{merchant:cat}, settings }
 // v2: { config:{api,key}, cache:{tx,rules,at}, queue:[], legacy:{tx,rules}, settings }
 function emptyState() {
-  return { version: SCHEMA_VERSION, config: { api: '', key: '' }, cache: { tx: [], rules: [], at: null }, queue: [], legacy: { tx: [], rules: {} }, settings: { lookback: { ...DEFAULT_LOOKBACK } } };
+  return { version: SCHEMA_VERSION, config: { api: DEFAULT_API, key: '' }, cache: { tx: [], rules: [], at: null }, queue: [], legacy: { tx: [], rules: {} }, settings: { lookback: { ...DEFAULT_LOOKBACK } } };
 }
 const MIGRATIONS = {
   1: s => ({ ...s, version: 1, tx: Array.isArray(s.tx) ? s.tx : [], rules: s.rules || {} }),
@@ -179,6 +181,7 @@ function migrate(s) {
   while (v < SCHEMA_VERSION) { v++; s = MIGRATIONS[v](s); }
   const e = emptyState();
   s.config = { ...e.config, ...(s.config || {}) };
+  if (!s.config.api) s.config.api = DEFAULT_API;
   s.cache = { ...e.cache, ...(s.cache || {}) };
   s.queue = Array.isArray(s.queue) ? s.queue : [];
   s.legacy = s.legacy || e.legacy;
@@ -194,14 +197,18 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 const configured = () => !!(S.config.api && S.config.key);
 async function api(method, path, body) {
   if (!configured()) throw new Error('Nicht verbunden');
-  const r = await fetch(S.config.api.replace(/\/+$/, '') + path, { method, headers: { 'Content-Type': 'application/json', 'X-App-Key': S.config.key }, body: body ? JSON.stringify(body) : undefined });
+  let r;
+  try { r = await fetch(S.config.api.replace(/\/+$/, '') + path, { method, headers: { 'Content-Type': 'application/json', 'X-App-Key': S.config.key }, body: body ? JSON.stringify(body) : undefined }); }
+  catch { throw new Error('Worker nicht erreichbar. Adresse prüfen.'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  if (r.status === 401) throw new Error('Schlüssel abgelehnt. App-Schlüssel muss genau dem Secret APP_KEY entsprechen.');
+  if (!r.ok) throw new Error(/token|unauthorized|could not find|object_not_found|restricted/i.test(d.error || '') ? 'Notion: ' + d.error + ' (Token gesetzt? Integration mit Seite «Ausgaben» verbunden?)' : (d.error || ('HTTP ' + r.status)));
   return d;
 }
 let syncing = null;
+let syncState = { ok: null, msg: '' };
 async function sync() {
-  if (!configured()) return;
+  if (!configured()) { syncState = { ok: false, msg: 'Worker-Adresse und App-Schlüssel ausfüllen.' }; return; }
   if (syncing) return syncing;
   syncing = (async () => {
     // flush offline queue first
@@ -211,8 +218,9 @@ async function sync() {
     }
     const [tx, rules] = await Promise.all([api('GET', '/tx'), api('GET', '/rules')]);
     S.cache = { tx, rules, at: new Date().toISOString() };
+    syncState = { ok: true, msg: `Verbunden · ${tx.length} Zahlungen, ${rules.length} Regeln` };
     save(); renderAll();
-  })().catch(e => { toast('Sync fehlgeschlagen: ' + e.message); }).finally(() => { syncing = null; });
+  })().catch(e => { syncState = { ok: false, msg: e.message }; renderSettings(); toast('Sync fehlgeschlagen'); }).finally(() => { syncing = null; });
   return syncing;
 }
 function upsertCache(t) { const i = S.cache.tx.findIndex(x => x.id === t.id); if (i >= 0) S.cache.tx[i] = t; else S.cache.tx.unshift(t); save(); }
@@ -331,6 +339,7 @@ function renderSettings() {
   <div class="field"><label for="cApi">Worker-Adresse</label><input id="cApi" placeholder="https://ausgaben-api.….workers.dev" value="${esc(S.config.api)}" autocapitalize="off" autocorrect="off"></div>
   <div class="field"><label for="cKey">App-Schlüssel</label><input id="cKey" type="password" value="${esc(S.config.key)}" autocomplete="off"></div>
   <div class="row"><button class="btn btn-primary" id="cSave">Speichern &amp; Sync</button></div>
+  ${syncState.ok !== null ? `<p id="syncMsg" class="badge ${syncState.ok ? 'badge-sage' : 'badge-brick'}" style="margin-top:16px;display:block">${esc(syncState.msg)}</p>` : ''}
   <p class="muted" style="margin-top:16px">${S.cache.at ? 'Letzter Sync: ' + new Date(S.cache.at).toLocaleString('de-CH') : 'Noch nie synchronisiert.'}</p></div>`;
   if (S.legacy.tx.length) h += `<div class="card"><h2 style="margin-bottom:8px">Lokale Daten</h2><p class="muted" style="margin-bottom:16px">${S.legacy.tx.length} Zahlungen aus Version 1 sind nur auf diesem Gerät.</p><button class="btn" id="upLegacy">Nach Notion hochladen</button></div>`;
   h += `<div class="card"><h2 style="margin-bottom:16px">Referenz-Zeitraum</h2>`;
@@ -346,7 +355,14 @@ function renderSettings() {
 <li>Einmal in Safari diese Seite öffnen und Verbindung eintragen.</li>
 </ol><p class="muted" style="margin-top:8px">Test: <a href="${esc(appUrl())}?amount=12.50&merchant=Testladen" style="color:var(--accent-petrol)">Testzahlung CHF 12.50</a></p></div>`;
   el.innerHTML = h;
-  $('#cSave').onclick = async () => { S.config.api = $('#cApi').value.trim(); S.config.key = $('#cKey').value.trim(); save(); await sync(); renderSettings(); if (S.cache.at) toast('Verbunden'); };
+  $('#cSave').onclick = async e => {
+    let a = $('#cApi').value.trim().replace(/\/+$/, '');
+    if (a && !/^https?:\/\//.test(a)) a = 'https://' + a;
+    S.config.api = a; S.config.key = $('#cKey').value.trim(); save();
+    e.target.disabled = true; e.target.textContent = 'Verbinde …';
+    await sync(); renderSettings();
+    toast(syncState.ok ? 'Verbunden' : 'Fehler: ' + syncState.msg);
+  };
   el.querySelectorAll('select[data-k]').forEach(s => s.onchange = () => { S.settings.lookback[s.dataset.k] = +s.value; save(); renderAll(); });
   el.querySelectorAll('select[data-rule]').forEach(s => s.onchange = async () => {
     const r = S.cache.rules.find(x => x.id === s.dataset.rule);
