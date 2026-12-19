@@ -1,0 +1,8 @@
+name = "ausgaben-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+TX_DS = "43be41de-c890-81a9-a384-000b06e0749f"
+RULES_DS = "43be41de-c890-816b-9281-000ba1a9420e"
+# Secrets (never commit): npx wrangler secret put NOTION_TOKEN / APP_KEY

@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ausgaben">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Ausgaben</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-primary:#FFFFFF; --bg-secondary:#F5F5F3; --bg-surface:#ECECE9; --bg-border:#DEDED9; --bg-border-strong:#BDBDB7;
+  --text-primary:#0A0A0A; --text-secondary:#5A5A56; --text-muted:#8A8A85;
+  --seg-bg:#F1F2F5; --seg-on:#DADDE4; --seg-on-fg:#0A0A0A;
+  --accent-petrol:#0D636E; --on-accent:#FFFFFF; --accent-sage:#2F6B2A; --accent-stroh:#7F6410; --accent-brick:#A52A2A; --accent-dust:#6E6454;
+  --r-sm:8px; --r-md:12px; --r-lg:20px; --r-xl:24px; --r-full:999px;
+  --font:'Inter', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-primary:#0A0A0A; --bg-secondary:#141414; --bg-surface:#1C1C1C; --bg-border:#2A2A2A; --bg-border-strong:#3A3A3A;
+    --text-primary:#FFFFFF; --text-secondary:#9C9C9C; --text-muted:#5E5E5E;
+    --seg-bg:#141414; --seg-on:#34383F; --seg-on-fg:#FFFFFF;
+    --accent-petrol:#2BB5C4; --on-accent:#031316; --accent-sage:#86C77F; --accent-stroh:#E0C25A; --accent-brick:#EE7B7B; --accent-dust:#BFB09A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg-primary:#0A0A0A; --bg-secondary:#141414; --bg-surface:#1C1C1C; --bg-border:#2A2A2A; --bg-border-strong:#3A3A3A;
+  --text-primary:#FFFFFF; --text-secondary:#9C9C9C; --text-muted:#5E5E5E;
+  --seg-bg:#141414; --seg-on:#34383F; --seg-on-fg:#FFFFFF;
+  --accent-petrol:#2BB5C4; --on-accent:#031316; --accent-sage:#86C77F; --accent-stroh:#E0C25A; --accent-brick:#EE7B7B; --accent-dust:#BFB09A;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg-primary);color:var(--text-primary);font-family:var(--font);font-size:1rem;line-height:1.5;font-weight:400;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px 96px;padding-top:calc(16px + env(safe-area-inset-top))}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+h1{font-size:1.5rem;line-height:1.3;font-weight:500;letter-spacing:-0.02em}
+h2{font-size:1.125rem;line-height:1.4;font-weight:500}
+.lbl{font-size:.6875rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary)}
+.muted{color:var(--text-secondary);font-size:.875rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 24px;background:transparent;color:var(--text-primary);border:1px solid var(--bg-border-strong);border-radius:var(--r-md);font-family:var(--font);font-size:.875rem;font-weight:500;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;transition:background .15s,opacity .15s}
+.btn:hover{background:var(--bg-secondary)}
+.btn-primary{background:var(--accent-petrol);border-color:var(--accent-petrol);color:var(--on-accent)}
+.btn-primary:hover{background:var(--accent-petrol);opacity:.88}
+.btn-ghost{border-color:transparent}
+.btn-sm{padding:8px 12px;font-size:.75rem}
+.btn-danger{color:var(--accent-brick)}
+.btn:focus-visible{outline:2px solid var(--accent-petrol);outline-offset:2px}
+.seg{display:flex;gap:4px;padding:4px;background:var(--seg-bg);border:1px solid var(--bg-border);border-radius:var(--r-md);margin-bottom:24px}
+.seg button{flex:1;padding:8px 12px;border:0;background:transparent;color:var(--text-secondary);font:500 .8125rem var(--font);border-radius:var(--r-sm);cursor:pointer;transition:background .15s,color .15s}
+.seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--seg-on-fg)}
+.card{background:var(--bg-primary);border:1px solid var(--bg-border);border-radius:var(--r-lg);padding:16px;margin-bottom:16px}
+input,select{width:100%;padding:12px 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--bg-border-strong);border-radius:var(--r-md);font-family:var(--font);font-size:1rem;outline:none;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--accent-petrol)}
+label{display:block;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:8px}
+.field{margin-bottom:16px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.hidden{display:none!important}
+
+/* deviation bars */
+.cat-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+.dev{display:grid;grid-template-columns:32px 1fr 88px;gap:8px;align-items:center;margin-bottom:8px}
+.dev:last-child{margin-bottom:0}
+.dev .w{font-size:.6875rem;font-weight:500;letter-spacing:.08em;color:var(--text-secondary)}
+.track{position:relative;height:16px;background:var(--bg-secondary);border-radius:var(--r-full);overflow:hidden}
+.track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bg-border-strong)}
+.track>i{position:absolute;top:0;bottom:0;border-radius:var(--r-full)}
+.track>i.lo{right:50%;background:var(--accent-sage)}
+.track>i.hi{left:50%;background:var(--accent-brick)}
+.dev .val{text-align:right;font-size:.8125rem;line-height:1.25}
+.dev .val small{display:block;font-size:.6875rem;color:var(--text-secondary)}
+.pct-lo{color:var(--accent-sage)} .pct-hi{color:var(--accent-brick)}
+.scale{display:grid;grid-template-columns:32px 1fr 88px;gap:8px;margin-top:8px}
+.scale div{display:flex;justify-content:space-between;font-size:.6875rem;color:var(--text-muted)}
+
+/* month */
+.mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.tblwrap{border:1px solid var(--bg-border);border-radius:var(--r-lg);overflow:auto;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+th{text-align:left;padding:12px 16px;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);background:var(--bg-secondary);border-bottom:1px solid var(--bg-border)}
+td{padding:12px 16px;border-bottom:1px solid var(--bg-border)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+tfoot td{font-weight:500}
+.tx{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 16px;border-bottom:1px solid var(--bg-border);cursor:pointer}
+.tx:last-child{border-bottom:0}
+.tx:hover{background:var(--bg-secondary)}
+.tx .m{font-size:.9375rem}
+.tx .s{font-size:.75rem;color:var(--text-secondary)}
+.tx .a{text-align:right;white-space:nowrap}
+.badge{display:inline-block;padding:4px 8px;font-size:.6875rem;font-weight:500;letter-spacing:.04em;border-radius:var(--r-sm);background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent)}
+.c-Lebensmittel{color:var(--accent-sage)} .c-Pflege{color:var(--accent-petrol)} .c-Transport{color:var(--accent-stroh)} .c-Sonstiges{color:var(--accent-dust)}
+.empty{padding:24px 16px;text-align:center;color:var(--text-secondary);font-size:.875rem}
+
+/* sheet */
+.overlay{position:fixed;inset:0;background:color-mix(in srgb,var(--bg-primary) 80%,transparent);display:flex;align-items:flex-end;justify-content:center;z-index:1000}
+.sheet{width:100%;max-width:640px;background:var(--bg-primary);border:1px solid var(--bg-border);border-radius:var(--r-xl) var(--r-xl) 0 0;padding:24px 16px;padding-bottom:calc(24px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet h2{margin-bottom:4px}
+.sheet .sub{margin-bottom:24px}
+.catgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.catgrid .btn{padding:16px 8px}
+.catgrid .btn.on{background:var(--seg-on);color:var(--seg-on-fg);border-color:var(--seg-on)}
+.amount-big{font-size:2.125rem;line-height:1.2;font-weight:500;letter-spacing:-0.02em}
+input[type=range]{padding:0;height:32px;background:transparent;border:0;accent-color:var(--accent-petrol)}
+.split{display:flex;justify-content:space-between;margin:8px 0 24px}
+.split div{display:flex;flex-direction:column}
+.split div:last-child{text-align:right}
+.split b{font-weight:500;font-size:1.125rem}
+.actions{display:flex;gap:8px;margin-top:24px}
+.actions .btn{flex:1}
+.rule{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bg-border)}
+.rule:last-child{border-bottom:0}
+ol.guide{padding-left:24px;font-size:.875rem}
+ol.guide li{margin-bottom:8px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;background:var(--bg-secondary);border:1px solid var(--bg-border);border-radius:var(--r-sm);padding:0 4px;word-break:break-all}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--bg-surface);border:1px solid var(--bg-border-strong);border-radius:var(--r-md);padding:12px 16px;font-size:.875rem;z-index:1001}
+#mode-toggle{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));right:16px;z-index:999;width:40px;height:40px;background:var(--bg-secondary);border:1px solid var(--bg-border-strong);border-radius:var(--r-md);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ausgaben</h1>
+    <button class="btn btn-sm" id="addBtn" aria-label="Zahlung erfassen">+ Erfassen</button>
+  </header>
+  <div class="seg" role="tablist">
+    <button data-tab="overview" aria-pressed="true">Übersicht</button>
+    <button data-tab="month" aria-pressed="false">Monat</button>
+    <button data-tab="settings" aria-pressed="false">Einstellungen</button>
+  </div>
+  <section id="overview"></section>
+  <section id="month" class="hidden"></section>
+  <section id="settings" class="hidden"></section>
+</div>
+<div id="sheetRoot"></div>
+<button id="mode-toggle" aria-label="Hell/Dunkel umschalten">◐</button>
+
+<script type="module">
+import { suggestKey } from './worker/match.js';
+const APP_VERSION = '2.0.0';
+const SCHEMA_VERSION = 2;
+const KEY = 'wallet-tracker';
+const CATS = ['Lebensmittel', 'Pflege', 'Transport', 'Sonstiges'];
+const WINDOWS = [{ k: 'w1', label: '1W', days: 7 }, { k: 'w2', label: '2W', days: 14 }, { k: 'm1', label: '1M', days: 30 }];
+const DEFAULT_LOOKBACK = { w1: 1, w2: 2, m1: 3 };
+const SCALE = 50;
+
+/* ---------- storage + migrations ---------- */
+// v1: { tx:[{id,ts,amount,merchant,cat,parts}], rules:{merchant:cat}, settings }
+// v2: { config:{api,key}, cache:{tx,rules,at}, queue:[], legacy:{tx,rules}, settings }
+function emptyState() {
+  return { version: SCHEMA_VERSION, config: { api: '', key: '' }, cache: { tx: [], rules: [], at: null }, queue: [], legacy: { tx: [], rules: {} }, settings: { lookback: { ...DEFAULT_LOOKBACK } } };
+}
+const MIGRATIONS = {
+  1: s => ({ ...s, version: 1, tx: Array.isArray(s.tx) ? s.tx : [], rules: s.rules || {} }),
+  // v1 local payments are kept as "legacy" until uploaded to Notion
+  2: s => {
+    const n = emptyState();
+    n.settings.lookback = { ...DEFAULT_LOOKBACK, ...((s.settings || {}).lookback || {}) };
+    n.legacy = { tx: s.tx || [], rules: s.rules || {} };
+    n.cache.tx = (s.tx || []).map(t => ({ id: 'local-' + t.id, ts: t.ts, amount: t.amount, merchant: t.merchant, cat: t.cat, pflege: pflegeFromParts(t), local: true }));
+    return n;
+  }
+};
+function pflegeFromParts(t) { return t.cat === 'Lebensmittel' && Array.isArray(t.parts) ? (t.parts.find(p => p.cat === 'Pflege') || { amt: 0 }).amt : 0; }
+function migrate(s) {
+  if (!s || typeof s !== 'object') return emptyState();
+  let v = Number(s.version) || 0;
+  if (v > SCHEMA_VERSION) return s;
+  while (v < SCHEMA_VERSION) { v++; s = MIGRATIONS[v](s); }
+  const e = emptyState();
+  s.config = { ...e.config, ...(s.config || {}) };
+  s.cache = { ...e.cache, ...(s.cache || {}) };
+  s.queue = Array.isArray(s.queue) ? s.queue : [];
+  s.legacy = s.legacy || e.legacy;
+  s.settings = { ...e.settings, ...(s.settings || {}), lookback: { ...DEFAULT_LOOKBACK, ...((s.settings || {}).lookback || {}) } };
+  return s;
+}
+function load() { try { return migrate(JSON.parse(localStorage.getItem(KEY))); } catch { return emptyState(); } }
+let S = load();
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+/* ---------- api ---------- */
+const configured = () => !!(S.config.api && S.config.key);
+async function api(method, path, body) {
+  if (!configured()) throw new Error('Nicht verbunden');
+  const r = await fetch(S.config.api.replace(/\/+$/, '') + path, { method, headers: { 'Content-Type': 'application/json', 'X-App-Key': S.config.key }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+let syncing = null;
+async function sync() {
+  if (!configured()) return;
+  if (syncing) return syncing;
+  syncing = (async () => {
+    // flush offline queue first
+    for (const q of [...S.queue]) {
+      try { const t = await api('POST', '/tx', q.body); S.queue = S.queue.filter(x => x.qid !== q.qid); if (q.after) await api('PATCH', '/tx/' + t.id, q.after); }
+      catch { break; }
+    }
+    const [tx, rules] = await Promise.all([api('GET', '/tx'), api('GET', '/rules')]);
+    S.cache = { tx, rules, at: new Date().toISOString() };
+    save(); renderAll();
+  })().catch(e => { toast('Sync fehlgeschlagen: ' + e.message); }).finally(() => { syncing = null; });
+  return syncing;
+}
+function upsertCache(t) { const i = S.cache.tx.findIndex(x => x.id === t.id); if (i >= 0) S.cache.tx[i] = t; else S.cache.tx.unshift(t); save(); }
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const r2 = n => Math.round(n * 100) / 100;
+const chf = n => 'CHF ' + (n || 0).toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function parseAmount(raw) {
+  if (raw == null) return NaN;
+  let s = String(raw).replace(/[^\d.,'-]/g, '').replace(/'/g, '');
+  if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else s = s.replace(',', '.');
+  return Math.abs(parseFloat(s));
+}
+function dayStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function addMonths(d, n) { const x = new Date(d); x.setMonth(x.getMonth() + n); return x; }
+function toLocalInput(iso) { const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
+const TX = () => S.cache.tx;
+// amount per category; Lebensmittel payments may move part to Pflege
+function parts(t) {
+  const cat = t.cat || 'Sonstiges';
+  const p = cat === 'Lebensmittel' ? Math.min(t.pflege || 0, t.amount) : 0;
+  return p > 0 ? [{ cat: 'Lebensmittel', amt: r2(t.amount - p) }, { cat: 'Pflege', amt: p }] : [{ cat, amt: t.amount }];
+}
+
+/* ---------- analysis ---------- */
+function sumBetween(cat, from, to) {
+  let s = 0;
+  for (const t of TX()) { const d = new Date(t.ts); if (d >= from && d < to) for (const p of parts(t)) if (p.cat === cat) s += p.amt; }
+  return s;
+}
+function stats(cat, win, now = new Date()) {
+  const end = addDays(dayStart(now), 1);
+  const first = TX().length ? dayStart(new Date(Math.min(...TX().map(t => +new Date(t.ts))))) : end;
+  const histDays = Math.max(0, Math.round((end - first) / 864e5));
+  const curDays = Math.max(1, Math.min(win.days, histDays));
+  const cur = sumBetween(cat, addDays(end, -curDays), end) / curDays;
+  if (histDays < win.days) return { cur, pct: null };
+  const lbStart = addMonths(end, -(S.settings.lookback[win.k] || DEFAULT_LOOKBACK[win.k]));
+  const refFrom = lbStart > first ? lbStart : first;
+  const refDays = Math.max(1, Math.round((end - refFrom) / 864e5));
+  const ref = sumBetween(cat, refFrom, end) / refDays;
+  if (ref === 0) return { cur, ref, pct: cur > 0 ? Infinity : 0 };
+  return { cur, ref, pct: (cur - ref) / ref * 100 };
+}
+
+/* ---------- render: overview ---------- */
+function renderOverview() {
+  const el = $('#overview');
+  let h = '';
+  if (!configured()) h += `<div class="card"><h2 style="margin-bottom:8px">Nicht verbunden</h2><p class="muted" style="margin-bottom:16px">Worker-Adresse und App-Schlüssel unter Einstellungen eintragen.</p><button class="btn" data-goto="settings">Einrichten</button></div>`;
+  else if (!TX().length) h += `<div class="card empty">Noch keine Zahlungen.</div>`;
+  if (S.queue.length) h += `<div class="card muted">${S.queue.length} Zahlung(en) warten auf Verbindung.</div>`;
+  for (const c of CATS) {
+    h += `<div class="card" data-cat="${c}"><div class="cat-head"><h2>${c}</h2><span class="lbl">Ø pro Tag</span></div>`;
+    for (const w of WINDOWS) {
+      const s = stats(c, w);
+      let bar = '', pctTxt = '<small>Aufbau</small>', cls = '';
+      if (s.pct !== null) {
+        const p = s.pct === Infinity ? SCALE : Math.max(-SCALE, Math.min(SCALE, s.pct));
+        const width = Math.abs(p) / SCALE * 50;
+        if (p < 0) { bar = `<i class="lo" style="width:${width}%"></i>`; cls = 'pct-lo'; }
+        else if (p > 0) { bar = `<i class="hi" style="width:${width}%"></i>`; cls = 'pct-hi'; }
+        pctTxt = `<small class="${cls}">${s.pct === Infinity ? 'neu' : (s.pct > 0 ? '+' : '') + Math.round(s.pct) + '%'}</small>`;
+      }
+      h += `<div class="dev" data-win="${w.label}"><span class="w">${w.label}</span><div class="track">${bar}</div><div class="val">${chf(s.cur)}${pctTxt}</div></div>`;
+    }
+    h += `</div>`;
+  }
+  h += `<div class="scale"><span></span><div><span>−${SCALE}%</span><span>0</span><span>+${SCALE}%</span></div><span></span></div>`;
+  el.innerHTML = h;
+  el.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
+}
+
+/* ---------- render: month ---------- */
+let curMonth = dayStart(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+function renderMonth() {
+  const el = $('#month');
+  const from = curMonth, to = addMonths(curMonth, 1);
+  const list = TX().filter(t => { const d = new Date(t.ts); return d >= from && d < to; }).sort((a, b) => new Date(b.ts) - new Date(a.ts));
+  const tot = Object.fromEntries(CATS.map(c => [c, 0]));
+  for (const t of list) for (const p of parts(t)) tot[p.cat] = (tot[p.cat] || 0) + p.amt;
+  const all = Object.values(tot).reduce((a, b) => a + b, 0);
+  const title = curMonth.toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
+  let h = `<div class="mnav"><button class="btn btn-sm" id="mPrev" aria-label="Vorheriger Monat">‹</button><h2>${title}</h2><button class="btn btn-sm" id="mNext" aria-label="Nächster Monat">›</button></div>`;
+  h += `<div class="tblwrap"><table><thead><tr><th>Kategorie</th><th class="num">Betrag</th></tr></thead><tbody>`;
+  for (const c of CATS) h += `<tr><td><span class="badge c-${c}">${c}</span></td><td class="num">${chf(tot[c])}</td></tr>`;
+  h += `</tbody><tfoot><tr><td>Total</td><td class="num" id="mTotal">${chf(all)}</td></tr></tfoot></table></div>`;
+  h += `<div class="lbl" style="margin-bottom:8px">Zahlungen (${list.length})</div><div class="tblwrap" id="txList">`;
+  if (!list.length) h += `<div class="empty">Keine Zahlungen in diesem Monat.</div>`;
+  for (const t of list) {
+    const d = new Date(t.ts);
+    const pf = t.cat === 'Lebensmittel' ? t.pflege : 0;
+    const cat = t.cat || 'Offen';
+    h += `<div class="tx" data-id="${esc(t.id)}"><div><div class="m">${esc(t.merchant || '—')}</div><div class="s">${d.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} · <span class="c-${cat}">${cat}</span>${pf ? ` · davon Pflege ${chf(pf)}` : ''}${t.local ? ' · lokal' : ''}</div></div><div class="a">${chf(t.amount)}</div></div>`;
+  }
+  h += `</div>`;
+  el.innerHTML = h;
+  $('#mPrev').onclick = () => { curMonth = addMonths(curMonth, -1); renderMonth(); };
+  $('#mNext').onclick = () => { curMonth = addMonths(curMonth, 1); renderMonth(); };
+  el.querySelectorAll('.tx').forEach(n => n.onclick = () => openEdit(TX().find(t => t.id === n.dataset.id)));
+}
+
+/* ---------- render: settings ---------- */
+function appUrl() { return location.origin + location.pathname; }
+function renderSettings() {
+  const el = $('#settings');
+  const lb = S.settings.lookback;
+  const opt = v => [1, 2, 3, 4, 6, 12].map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${n} ${n === 1 ? 'Monat' : 'Monate'}</option>`).join('');
+  const rules = [...S.cache.rules].sort((a, b) => a.key.localeCompare(b.key));
+  let h = `<div class="card"><h2 style="margin-bottom:16px">Verbindung</h2>
+  <div class="field"><label for="cApi">Worker-Adresse</label><input id="cApi" placeholder="https://ausgaben-api.….workers.dev" value="${esc(S.config.api)}" autocapitalize="off" autocorrect="off"></div>
+  <div class="field"><label for="cKey">App-Schlüssel</label><input id="cKey" type="password" value="${esc(S.config.key)}" autocomplete="off"></div>
+  <div class="row"><button class="btn btn-primary" id="cSave">Speichern &amp; Sync</button></div>
+  <p class="muted" style="margin-top:16px">${S.cache.at ? 'Letzter Sync: ' + new Date(S.cache.at).toLocaleString('de-CH') : 'Noch nie synchronisiert.'}</p></div>`;
+  if (S.legacy.tx.length) h += `<div class="card"><h2 style="margin-bottom:8px">Lokale Daten</h2><p class="muted" style="margin-bottom:16px">${S.legacy.tx.length} Zahlungen aus Version 1 sind nur auf diesem Gerät.</p><button class="btn" id="upLegacy">Nach Notion hochladen</button></div>`;
+  h += `<div class="card"><h2 style="margin-bottom:16px">Referenz-Zeitraum</h2>`;
+  for (const w of WINDOWS) h += `<div class="field"><label for="lb-${w.k}">${w.label} vergleichen mit</label><select id="lb-${w.k}" data-k="${w.k}">${opt(lb[w.k])}</select></div>`;
+  h += `</div><div class="card"><h2 style="margin-bottom:8px">Händler-Regeln</h2><p class="muted" style="margin-bottom:8px">Ein Muster passt auf alle ähnlichen Händlernamen, z. B. «migros» auf «MIGROS M ZUERICH HB».</p>`;
+  h += rules.length ? rules.map(r => `<div class="rule"><span>${esc(r.key)}<br><small class="muted">${esc(r.example)}</small></span><div class="row" style="flex:0 0 auto"><select data-rule="${esc(r.id)}" style="width:auto;padding:8px 12px;font-size:.875rem">${CATS.map(x => `<option ${x === r.category ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="btn btn-sm btn-ghost btn-danger" data-delrule="${esc(r.id)}" aria-label="Regel löschen">✕</button></div></div>`).join('') : `<div class="muted">Noch keine. Werden beim ersten Kauf gelernt.</div>`;
+  h += `</div><div class="card"><h2 style="margin-bottom:16px">Export</h2><button class="btn" id="expBtn">JSON exportieren</button><p class="muted" style="margin-top:16px">App ${APP_VERSION} · Schema v${SCHEMA_VERSION}</p></div>`;
+  h += `<div class="card"><h2 style="margin-bottom:16px">Kurzbefehl einrichten</h2><ol class="guide">
+<li>App <b>Kurzbefehle</b> → <b>Automation</b> → <b>+</b> → <b>Transaktion</b>. Karten wählen, <b>Sofort ausführen</b>.</li>
+<li><b>Neuer leerer Kurzbefehl</b> → Aktion <b>URL codieren</b>, Eingabe: <b>Kurzbefehl-Eingabe → Händler</b>.</li>
+<li>Aktion <b>Text</b>:<br><code>${esc(appUrl())}?amount=</code> + <b>Kurzbefehl-Eingabe → Betrag</b> + <code>&amp;merchant=</code> + <b>URL-codierter Text</b>.</li>
+<li>Aktion <b>URLs öffnen</b> mit dem Text.</li>
+<li>Einmal in Safari diese Seite öffnen und Verbindung eintragen.</li>
+</ol><p class="muted" style="margin-top:8px">Test: <a href="${esc(appUrl())}?amount=12.50&merchant=Testladen" style="color:var(--accent-petrol)">Testzahlung CHF 12.50</a></p></div>`;
+  el.innerHTML = h;
+  $('#cSave').onclick = async () => { S.config.api = $('#cApi').value.trim(); S.config.key = $('#cKey').value.trim(); save(); await sync(); renderSettings(); if (S.cache.at) toast('Verbunden'); };
+  el.querySelectorAll('select[data-k]').forEach(s => s.onchange = () => { S.settings.lookback[s.dataset.k] = +s.value; save(); renderAll(); });
+  el.querySelectorAll('select[data-rule]').forEach(s => s.onchange = async () => {
+    const r = S.cache.rules.find(x => x.id === s.dataset.rule);
+    try { await api('PUT', '/rules', { key: r.key, category: s.value, example: r.example }); r.category = s.value; save(); toast('Regel gespeichert'); } catch (e) { toast(e.message); }
+  });
+  el.querySelectorAll('[data-delrule]').forEach(b => b.onclick = async () => {
+    try { await api('DELETE', '/rules/' + b.dataset.delrule); S.cache.rules = S.cache.rules.filter(r => r.id !== b.dataset.delrule); save(); renderSettings(); } catch (e) { toast(e.message); }
+  });
+  $('#expBtn').onclick = exportData;
+  if ($('#upLegacy')) $('#upLegacy').onclick = uploadLegacy;
+}
+async function uploadLegacy() {
+  if (!configured()) { toast('Zuerst verbinden'); return; }
+  let n = 0;
+  for (const t of [...S.legacy.tx]) {
+    try {
+      const c = await api('POST', '/tx', { amount: t.amount, merchant: t.merchant, date: t.ts, src: 'import' });
+      await api('PATCH', '/tx/' + c.id, { cat: t.cat, pflege: pflegeFromParts(t) });
+      S.legacy.tx = S.legacy.tx.filter(x => x.id !== t.id); S.cache.tx = S.cache.tx.filter(x => x.id !== 'local-' + t.id); n++; save();
+    } catch (e) { toast(e.message); break; }
+  }
+  for (const [m, c] of Object.entries(S.legacy.rules)) { try { await api('PUT', '/rules', { key: suggestKey(m), category: c, example: m }); } catch {} }
+  if (!S.legacy.tx.length) S.legacy.rules = {};
+  save(); toast(`${n} hochgeladen`); await sync();
+}
+async function exportData() {
+  const name = `ausgaben-${new Date().toISOString().slice(0, 10)}.json`;
+  const data = { version: SCHEMA_VERSION, exported: new Date().toISOString(), tx: S.cache.tx, rules: S.cache.rules };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const file = new File([blob], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- sheets ---------- */
+function closeSheet() { $('#sheetRoot').innerHTML = ''; }
+function sheet(html) {
+  $('#sheetRoot').innerHTML = `<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#sheetRoot .overlay').addEventListener('click', e => { if (e.target.classList.contains('overlay')) closeSheet(); });
+  return $('#sheetRoot .sheet');
+}
+function sliderHtml(amount, val) {
+  return `<div id="splitBox"><label for="pfl">Davon zu Pflege verschieben</label><input type="range" id="pfl" min="0" max="${amount}" step="0.05" value="${val}">
+  <div class="split"><div><span class="lbl">Lebensmittel</span><b id="sL">${chf(r2(amount - val))}</b></div><div><span class="lbl">Pflege</span><b id="sP">${chf(val)}</b></div></div></div>`;
+}
+function bindSlider(root, getAmount) {
+  const s = root.querySelector('#pfl'); if (!s) return;
+  s.oninput = () => { const a = getAmount(), v = Math.min(+s.value, a); root.querySelector('#sL').textContent = chf(r2(a - v)); root.querySelector('#sP').textContent = chf(r2(v)); };
+}
+function catButtons(sel) { return `<div class="catgrid">${CATS.map(c => `<button class="btn ${c === sel ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('')}</div>`; }
+
+// After a payment exists in Notion: ask category (if unknown), then Pflege split (if Lebensmittel).
+function reviewPayment(t, suggestion) {
+  if (!t.cat) return askCategory(t, suggestion);
+  if (t.cat === 'Lebensmittel') return askSplit(t);
+  toast(`${chf(t.amount)} · ${t.cat}${t.rule ? ' (' + t.rule + ')' : ''}`);
+}
+function askCategory(t, suggestion) {
+  const key = suggestion || suggestKey(t.merchant);
+  const root = sheet(`<h2>${esc(t.merchant || 'Unbekannter Händler')}</h2><p class="muted sub">${chf(t.amount)} · Kategorie wählen</p>
+  ${t.merchant ? `<div class="field"><label for="rKey">Merken für alle Händler mit</label><input id="rKey" value="${esc(key)}" autocapitalize="off"></div>` : ''}
+  ${catButtons()}<div class="actions"><button class="btn btn-ghost" id="later">Später</button></div>`);
+  root.querySelectorAll('[data-cat]').forEach(b => b.onclick = async () => {
+    const c = b.dataset.cat; const k = root.querySelector('#rKey') ? root.querySelector('#rKey').value.trim().toLowerCase() : '';
+    b.disabled = true;
+    try {
+      const [u, rule] = await Promise.all([api('PATCH', '/tx/' + t.id, { cat: c, rule: k }), k ? api('PUT', '/rules', { key: k, category: c, example: t.merchant }) : null]);
+      upsertCache(u);
+      if (rule) { S.cache.rules = S.cache.rules.filter(r => r.id !== rule.id).concat(rule); save(); }
+      renderAll();
+      c === 'Lebensmittel' ? askSplit(u) : (closeSheet(), toast(`${chf(u.amount)} · ${c}`));
+    } catch (e) { b.disabled = false; toast(e.message); }
+  });
+  root.querySelector('#later').onclick = closeSheet;
+}
+function askSplit(t) {
+  const root = sheet(`<h2>${esc(t.merchant)}</h2><p class="muted sub">Lebensmittel${t.rule ? ' · erkannt als «' + esc(t.rule) + '»' : ''}</p><div class="amount-big" style="margin-bottom:24px">${chf(t.amount)}</div>${sliderHtml(t.amount, t.pflege || 0)}<div class="actions"><button class="btn" id="cancel">Fertig</button><button class="btn btn-primary" id="ok">Speichern</button></div>`);
+  bindSlider(root, () => t.amount);
+  root.querySelector('#ok').onclick = async e => {
+    e.target.disabled = true;
+    try { upsertCache(await api('PATCH', '/tx/' + t.id, { pflege: r2(+root.querySelector('#pfl').value) })); closeSheet(); renderAll(); toast('Gespeichert'); }
+    catch (err) { e.target.disabled = false; toast(err.message); }
+  };
+  root.querySelector('#cancel').onclick = closeSheet;
+}
+
+// Manual add + edit share one form
+function openEdit(t) {
+  const isNew = !t;
+  t = t || { amount: '', merchant: '', cat: 'Lebensmittel', pflege: 0, ts: new Date().toISOString() };
+  let cat = t.cat || '';
+  const root = sheet(`<h2>${isNew ? 'Zahlung erfassen' : 'Zahlung bearbeiten'}</h2><p class="sub"></p>
+  <div class="field"><label for="eA">Betrag CHF</label><input id="eA" inputmode="decimal" value="${t.amount}"></div>
+  <div class="field"><label for="eM">Händler</label><input id="eM" value="${esc(t.merchant)}"></div>
+  <div class="field"><label for="eD">Datum</label><input id="eD" type="datetime-local" value="${toLocalInput(t.ts)}"></div>
+  <div class="field"><label>Kategorie</label>${catButtons(cat)}</div>
+  <div id="splitWrap"></div>
+  <div class="actions">${isNew || t.local ? '<button class="btn" id="cancel">Abbrechen</button>' : '<button class="btn btn-danger" id="del">Löschen</button>'}<button class="btn btn-primary" id="ok">Speichern</button></div>`);
+  const amt = () => parseAmount(root.querySelector('#eA').value) || 0;
+  const drawSplit = v => {
+    const w = root.querySelector('#splitWrap');
+    if (cat !== 'Lebensmittel' || amt() <= 0) { w.innerHTML = ''; return; }
+    w.innerHTML = sliderHtml(amt(), Math.min(v, amt())); bindSlider(w, amt);
+  };
+  drawSplit(cat === 'Lebensmittel' ? t.pflege || 0 : 0);
+  root.querySelector('#eA').oninput = () => drawSplit(+(root.querySelector('#pfl') || { value: 0 }).value);
+  root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+    cat = b.dataset.cat; root.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('on', x === b)); drawSplit(0);
+  });
+  root.querySelector('#ok').onclick = async e => {
+    const a = amt(); if (!(a > 0)) { root.querySelector('#eA').focus(); return; }
+    if (!cat) { toast('Kategorie wählen'); return; }
+    const m = root.querySelector('#eM').value.trim();
+    const d = new Date(root.querySelector('#eD').value); const ts = isNaN(d) ? new Date().toISOString() : d.toISOString();
+    const pflege = cat === 'Lebensmittel' && root.querySelector('#pfl') ? r2(+root.querySelector('#pfl').value) : 0;
+    const patch = { amount: r2(a), merchant: m, cat, ts, pflege };
+    e.target.disabled = true;
+    try {
+      if (isNew) {
+        if (!configured()) throw new Error('Nicht verbunden');
+        const c = await api('POST', '/tx', { amount: a, merchant: m, date: ts, src: 'manual' });
+        upsertCache(await api('PATCH', '/tx/' + c.id, patch));
+      } else if (t.local) { throw new Error('Erst hochladen (Einstellungen)'); }
+      else upsertCache(await api('PATCH', '/tx/' + t.id, patch));
+      closeSheet(); renderAll(); toast('Gespeichert');
+    } catch (err) { e.target.disabled = false; toast(err.message); }
+  };
+  if (root.querySelector('#cancel')) root.querySelector('#cancel').onclick = closeSheet;
+  if (root.querySelector('#del')) root.querySelector('#del').onclick = async () => {
+    if (!confirm('Zahlung löschen?')) return;
+    try { await api('DELETE', '/tx/' + t.id); S.cache.tx = S.cache.tx.filter(x => x.id !== t.id); save(); closeSheet(); renderAll(); toast('Gelöscht'); } catch (err) { toast(err.message); }
+  };
+}
+
+/* ---------- incoming URL (from Shortcut) ---------- */
+async function handleIncoming() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('amount')) return;
+  const amount = parseAmount(q.get('amount'));
+  const merchant = (q.get('merchant') || '').trim();
+  history.replaceState(null, '', location.pathname);
+  if (!(amount > 0)) { toast('Ungültiger Betrag'); return; }
+  const body = { amount: r2(amount), merchant, date: new Date().toISOString(), src: 'shortcut' };
+  if (!configured()) { S.queue.push({ qid: Date.now().toString(36), body }); save(); renderAll(); toast('Gespeichert, Sync nach Einrichtung'); return; }
+  try {
+    const t = await api('POST', '/tx', body);
+    upsertCache(t); renderAll();
+    if (t.duplicate) { toast('Bereits erfasst'); return; }
+    reviewPayment(t, t.suggestKey);
+  } catch (e) {
+    S.queue.push({ qid: Date.now().toString(36), body }); save(); renderAll(); toast('Offline, wird später gesendet');
+  }
+}
+
+/* ---------- nav + init ---------- */
+function show(tab) {
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  ['overview', 'month', 'settings'].forEach(id => $('#' + id).classList.toggle('hidden', id !== tab));
+}
+function renderAll() { renderOverview(); renderMonth(); renderSettings(); }
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => show(b.dataset.tab));
+$('#addBtn').onclick = () => openEdit(null);
+$('#mode-toggle').onclick = () => {
+  const h = document.documentElement;
+  const cur = h.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  h.setAttribute('data-theme', next); localStorage.setItem(KEY + '-theme', next);
+};
+{ const t = localStorage.getItem(KEY + '-theme'); if (t) document.documentElement.setAttribute('data-theme', t); }
+save();
+renderAll();
+handleIncoming().then(() => sync());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
