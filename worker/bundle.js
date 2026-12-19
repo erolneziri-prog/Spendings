@@ -99,7 +99,9 @@ function txProps(b) {
   return o;
 }
 function parseAmount(raw) {
-  let s = String(raw ?? '').replace(/[^\d.,'-]/g, '').replace(/'/g, '');
+  const m = String(raw ?? '').replace(/['’\u00a0\u202f ](?=\d{3}\b)/g, '').match(/\d[\d.,]*/);
+  if (!m) return NaN;
+  let s = m[0].replace(/[.,]$/, '');
   if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else s = s.replace(',', '.');
   return Math.abs(parseFloat(s));

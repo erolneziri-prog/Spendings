@@ -148,7 +148,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;background:var(
 
 <script type="module">
 import { suggestKey } from './worker/match.js';
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 const API_TIMEOUT = 15000;
 const DEFAULT_API = 'https://ausgaben-api.erol-neziri.workers.dev';
 const SCHEMA_VERSION = 2;
@@ -236,7 +236,9 @@ const chf = n => 'CHF ' + (n || 0).toLocaleString('de-CH', { minimumFractionDigi
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function parseAmount(raw) {
   if (raw == null) return NaN;
-  let s = String(raw).replace(/[^\d.,'-]/g, '').replace(/'/g, '');
+  const m = String(raw ?? '').replace(/['’\u00a0\u202f ](?=\d{3}\b)/g, '').match(/\d[\d.,]*/);
+  if (!m) return NaN;
+  let s = m[0].replace(/[.,]$/, '');
   if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else s = s.replace(',', '.');
   return Math.abs(parseFloat(s));
