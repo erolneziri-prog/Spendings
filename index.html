@@ -11,7 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Ausgaben</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root {
   --bg-primary:#FFFFFF; --bg-secondary:#F5F5F3; --bg-surface:#ECECE9; --bg-border:#DEDED9; --bg-border-strong:#BDBDB7;
@@ -147,7 +148,8 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;background:var(
 
 <script type="module">
 import { suggestKey } from './worker/match.js';
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
+const API_TIMEOUT = 15000;
 const DEFAULT_API = 'https://ausgaben-api.erol-neziri.workers.dev';
 const SCHEMA_VERSION = 2;
 const KEY = 'wallet-tracker';
@@ -198,8 +200,10 @@ const configured = () => !!(S.config.api && S.config.key);
 async function api(method, path, body) {
   if (!configured()) throw new Error('Nicht verbunden');
   let r;
-  try { r = await fetch(S.config.api.replace(/\/+$/, '') + path, { method, headers: { 'Content-Type': 'application/json', 'X-App-Key': S.config.key }, body: body ? JSON.stringify(body) : undefined }); }
-  catch { throw new Error('Worker nicht erreichbar. Adresse prüfen.'); }
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), API_TIMEOUT);
+  try { r = await fetch(S.config.api.replace(/\/+$/, '') + path, { method, signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'X-App-Key': S.config.key }, body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? 'Worker antwortet nicht (Zeitüberschreitung).' : 'Worker nicht erreichbar. Adresse prüfen.'); }
+  finally { clearTimeout(timer); }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) throw new Error('Schlüssel abgelehnt. App-Schlüssel muss genau dem Secret APP_KEY entsprechen.');
   if (!r.ok) throw new Error(/token|unauthorized|could not find|object_not_found|restricted/i.test(d.error || '') ? 'Notion: ' + d.error + ' (Token gesetzt? Integration mit Seite «Ausgaben» verbunden?)' : (d.error || ('HTTP ' + r.status)));
@@ -506,14 +510,20 @@ async function handleIncoming() {
   history.replaceState(null, '', location.pathname);
   if (!(amount > 0)) { toast('Ungültiger Betrag'); return; }
   const body = { amount: r2(amount), merchant, date: new Date().toISOString(), src: 'shortcut' };
-  if (!configured()) { S.queue.push({ qid: Date.now().toString(36), body }); save(); renderAll(); toast('Gespeichert, Sync nach Einrichtung'); return; }
+  const head = `<h2>${esc(merchant || 'Zahlung')}</h2><div class="amount-big" style="margin:8px 0 24px">${chf(amount)}</div>`;
+  const status = (msg, err) => { const root = sheet(`${head}<p id="inStatus" class="badge ${err ? 'badge-brick' : ''}" style="display:block">${esc(msg)}</p><div class="actions">${err ? '<button class="btn" id="goSet">Einstellungen</button>' : ''}<button class="btn" id="inClose">Schliessen</button></div>`);
+    root.querySelector('#inClose').onclick = closeSheet; if (root.querySelector('#goSet')) root.querySelector('#goSet').onclick = () => { closeSheet(); show('settings'); }; };
+  if (!configured()) { S.queue.push({ qid: Date.now().toString(36), body }); save(); renderAll(); status('In diesem Browser nicht verbunden. Zahlung ist vorgemerkt; App-Schlüssel unter Einstellungen eintragen, dann wird sie gesendet.', true); return; }
+  status('Wird gespeichert …');
   try {
     const t = await api('POST', '/tx', body);
     upsertCache(t); renderAll();
-    if (t.duplicate) { toast('Bereits erfasst'); return; }
-    reviewPayment(t, t.suggestKey);
+    if (t.duplicate) { status('Bereits erfasst.'); return; }
+    if (!t.cat) return reviewPayment(t, t.suggestKey);
+    if (t.cat === 'Lebensmittel') return askSplit(t);
+    status(`Gespeichert als ${t.cat}${t.rule ? ' (erkannt: ' + t.rule + ')' : ''}.`);
   } catch (e) {
-    S.queue.push({ qid: Date.now().toString(36), body }); save(); renderAll(); toast('Offline, wird später gesendet');
+    S.queue.push({ qid: Date.now().toString(36), body }); save(); renderAll(); status('Nicht gesendet: ' + e.message + ' Zahlung ist vorgemerkt und wird beim nächsten Öffnen gesendet.', true);
   }
 }
 
