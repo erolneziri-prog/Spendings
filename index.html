@@ -69,7 +69,7 @@ label{display:block;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text
 
 /* deviation bars */
 .cat-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
-.dev{display:grid;grid-template-columns:32px 1fr 88px;gap:8px;align-items:center;margin-bottom:8px}
+.dev{display:grid;grid-template-columns:32px 1fr 104px;gap:8px;align-items:center;margin-bottom:8px}
 .dev:last-child{margin-bottom:0}
 .dev .w{font-size:.6875rem;font-weight:500;letter-spacing:.08em;color:var(--text-secondary)}
 .track{position:relative;height:16px;background:var(--bg-secondary);border-radius:var(--r-full);overflow:hidden}
@@ -80,7 +80,7 @@ label{display:block;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text
 .dev .val{text-align:right;font-size:.8125rem;line-height:1.25}
 .dev .val small{display:block;font-size:.6875rem;color:var(--text-secondary)}
 .pct-lo{color:var(--accent-sage)} .pct-hi{color:var(--accent-brick)}
-.scale{display:grid;grid-template-columns:32px 1fr 88px;gap:8px;margin-top:8px}
+.scale{display:grid;grid-template-columns:32px 1fr 104px;gap:8px;margin-top:8px}
 .scale div{display:flex;justify-content:space-between;font-size:.6875rem;color:var(--text-muted)}
 
 /* month */
@@ -148,7 +148,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;background:var(
 
 <script type="module">
 import { suggestKey } from './worker/match.js';
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.3.0';
 const API_TIMEOUT = 15000;
 const DEFAULT_API = 'https://ausgaben-api.erol-neziri.workers.dev';
 const SCHEMA_VERSION = 2;
@@ -268,13 +268,14 @@ function stats(cat, win, now = new Date()) {
   const histDays = Math.max(0, Math.round((end - first) / 864e5));
   const curDays = Math.max(1, Math.min(win.days, histDays));
   const cur = sumBetween(cat, addDays(end, -curDays), end) / curDays;
-  if (histDays < win.days) return { cur, pct: null };
+  if (histDays < win.days) return { cur, pct: null, sum: cur * curDays };
   const lbStart = addMonths(end, -(S.settings.lookback[win.k] || DEFAULT_LOOKBACK[win.k]));
   const refFrom = lbStart > first ? lbStart : first;
   const refDays = Math.max(1, Math.round((end - refFrom) / 864e5));
   const ref = sumBetween(cat, refFrom, end) / refDays;
-  if (ref === 0) return { cur, ref, pct: cur > 0 ? Infinity : 0 };
-  return { cur, ref, pct: (cur - ref) / ref * 100 };
+  const avg = ref * win.days; // average spend per period of this row (1W/2W/1M)
+  if (ref === 0) return { cur, ref, avg, pct: cur > 0 ? Infinity : 0 };
+  return { cur, ref, avg, pct: (cur - ref) / ref * 100 };
 }
 
 /* ---------- render: overview ---------- */
@@ -285,7 +286,7 @@ function renderOverview() {
   else if (!TX().length) h += `<div class="card empty">Noch keine Zahlungen.</div>`;
   if (S.queue.length) h += `<div class="card muted">${S.queue.length} Zahlung(en) warten auf Verbindung.</div>`;
   for (const c of CATS) {
-    h += `<div class="card" data-cat="${c}"><div class="cat-head"><h2>${c}</h2><span class="lbl">Ø pro Tag</span></div>`;
+    h += `<div class="card" data-cat="${c}"><div class="cat-head"><h2>${c}</h2><span class="lbl">Ø pro Periode</span></div>`;
     for (const w of WINDOWS) {
       const s = stats(c, w);
       let bar = '', pctTxt = '<small>Aufbau</small>', cls = '';
@@ -296,7 +297,7 @@ function renderOverview() {
         else if (p > 0) { bar = `<i class="hi" style="width:${width}%"></i>`; cls = 'pct-hi'; }
         pctTxt = `<small class="${cls}">${s.pct === Infinity ? 'neu' : (s.pct > 0 ? '+' : '') + Math.round(s.pct) + '%'}</small>`;
       }
-      h += `<div class="dev" data-win="${w.label}"><span class="w">${w.label}</span><div class="track">${bar}</div><div class="val">${chf(s.cur)}${pctTxt}</div></div>`;
+      h += `<div class="dev" data-win="${w.label}"><span class="w">${w.label}</span><div class="track">${bar}</div><div class="val">${chf(s.pct === null ? s.sum : s.avg)}${pctTxt}</div></div>`;
     }
     h += `</div>`;
   }
