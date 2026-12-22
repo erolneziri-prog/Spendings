@@ -54,7 +54,7 @@ function match(raw, rules) {
 const NOTION = 'https://api.notion.com/v1';
 const NOTION_VERSION = '2026-12-01';
 const CATS = ['Lebensmittel', 'Pflege', 'Transport', 'Sonstiges'];
-const TX_PROPS = ['Händler', 'Betrag', 'Kategorie', 'Pflege', 'Datum', 'Quelle', 'Regel'];
+const TX_PROPS = ['Händler', 'Betrag', 'Kategorie', 'Pflege', 'Datum', 'Quelle', 'Regel', 'Gewollt'];
 const RULE_PROPS = ['Muster', 'Kategorie', 'Beispiel'];
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-App-Key', 'Access-Control-Max-Age': '86400' };
@@ -84,7 +84,7 @@ const txt = p => (p?.title || p?.rich_text || []).map(t => t.plain_text).join(''
 const sel = p => p?.select?.name || '';
 function toTx(pg) {
   const p = pg.properties;
-  return { id: pg.id, merchant: txt(p['Händler']), amount: p['Betrag']?.number || 0, cat: sel(p['Kategorie']), pflege: p['Pflege']?.number || 0, ts: p['Datum']?.date?.start || pg.created_time, src: sel(p['Quelle']), rule: txt(p['Regel']) };
+  return { id: pg.id, merchant: txt(p['Händler']), amount: p['Betrag']?.number || 0, cat: sel(p['Kategorie']), pflege: p['Pflege']?.number || 0, ts: p['Datum']?.date?.start || pg.created_time, src: sel(p['Quelle']), rule: txt(p['Regel']), gewollt: p['Gewollt']?.checkbox === true };
 }
 function toRule(pg) { const p = pg.properties; return { id: pg.id, key: txt(p['Muster']), category: sel(p['Kategorie']), example: txt(p['Beispiel']) }; }
 function txProps(b) {
@@ -96,6 +96,7 @@ function txProps(b) {
   if (b.ts !== undefined) o['Datum'] = { date: { start: new Date(b.ts).toISOString() } };
   if (b.src !== undefined) o['Quelle'] = { select: { name: b.src } };
   if (b.rule !== undefined) o['Regel'] = { rich_text: [{ text: { content: b.rule } }] };
+  if (b.gewollt !== undefined) o['Gewollt'] = { checkbox: b.gewollt === true };
   return o;
 }
 function parseAmount(raw) {
