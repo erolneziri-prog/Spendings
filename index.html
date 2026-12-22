@@ -101,6 +101,12 @@ tfoot td{font-weight:500}
 .badge-sage{color:var(--accent-sage)} .badge-brick{color:var(--accent-brick)}
 .badge{display:inline-block;line-height:1.375;padding:4px 8px;font-size:.6875rem;font-weight:500;letter-spacing:.04em;border-radius:var(--r-sm);background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent)}
 .c-Lebensmittel{color:var(--accent-sage)} .c-Pflege{color:var(--accent-petrol)} .c-Transport{color:var(--accent-stroh)} .c-Sonstiges{color:var(--accent-dust)}
+.gew{--t:var(--accent-petrol);display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;padding:16px;margin-bottom:16px;text-align:left;font-family:var(--font);color:var(--t);background:color-mix(in srgb,var(--t) 12%,transparent);border:1px solid color-mix(in srgb,var(--t) 38%,transparent);border-radius:var(--r-lg);cursor:pointer}
+.gew[aria-pressed="true"]{border-color:var(--t)}
+.gew:focus-visible{outline:2px solid var(--accent-petrol);outline-offset:2px}
+.gew .lbl,.gew small{display:block}
+.gew small{font-size:.8125rem;color:var(--text-secondary)}
+.gew b{font-size:1.5rem;line-height:1.3;font-weight:500;letter-spacing:-0.02em;white-space:nowrap}
 .empty{padding:24px 16px;text-align:center;color:var(--text-secondary);font-size:.875rem}
 
 /* sheet */
@@ -117,6 +123,11 @@ input[type=range]{padding:0;height:32px;background:transparent;border:0;accent-c
 .split div{display:flex;flex-direction:column}
 .split div:last-child{text-align:right}
 .split b{font-weight:500;font-size:1.125rem}
+.check{display:flex;align-items:center;gap:16px;padding:12px 16px;margin-bottom:16px;font-size:.875rem;color:var(--text-primary);border:1px solid var(--bg-border-strong);border-radius:var(--r-md);cursor:pointer}
+.check input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;padding:0;display:grid;place-items:center;border-radius:var(--r-sm);cursor:pointer}
+.check input:checked{background:var(--accent-petrol);border-color:var(--accent-petrol)}
+.check input:checked::after{content:"✓";color:var(--on-accent);font-size:.875rem;line-height:1}
+.check input:focus-visible{outline:2px solid var(--accent-petrol);outline-offset:2px}
 .actions{display:flex;gap:8px;margin-top:24px}
 .actions .btn{flex:1}
 .rule{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bg-border)}
@@ -148,10 +159,10 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;background:var(
 
 <script type="module">
 import { suggestKey } from './worker/match.js';
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const API_TIMEOUT = 15000;
 const DEFAULT_API = 'https://ausgaben-api.erol-neziri.workers.dev';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const KEY = 'wallet-tracker';
 const CATS = ['Lebensmittel', 'Pflege', 'Transport', 'Sonstiges'];
 const WINDOWS = [{ k: 'w1', label: '1W', days: 7 }, { k: 'w2', label: '2W', days: 14 }, { k: 'm1', label: '1M', days: 30 }];
@@ -161,6 +172,7 @@ const SCALE = 50;
 /* ---------- storage + migrations ---------- */
 // v1: { tx:[{id,ts,amount,merchant,cat,parts}], rules:{merchant:cat}, settings }
 // v2: { config:{api,key}, cache:{tx,rules,at}, queue:[], legacy:{tx,rules}, settings }
+// v3: cache.tx[].gewollt (boolean, default false)
 function emptyState() {
   return { version: SCHEMA_VERSION, config: { api: DEFAULT_API, key: '' }, cache: { tx: [], rules: [], at: null }, queue: [], legacy: { tx: [], rules: {} }, settings: { lookback: { ...DEFAULT_LOOKBACK } } };
 }
@@ -168,12 +180,13 @@ const MIGRATIONS = {
   1: s => ({ ...s, version: 1, tx: Array.isArray(s.tx) ? s.tx : [], rules: s.rules || {} }),
   // v1 local payments are kept as "legacy" until uploaded to Notion
   2: s => {
-    const n = emptyState();
+    const n = { ...emptyState(), version: 2 };
     n.settings.lookback = { ...DEFAULT_LOOKBACK, ...((s.settings || {}).lookback || {}) };
     n.legacy = { tx: s.tx || [], rules: s.rules || {} };
     n.cache.tx = (s.tx || []).map(t => ({ id: 'local-' + t.id, ts: t.ts, amount: t.amount, merchant: t.merchant, cat: t.cat, pflege: pflegeFromParts(t), local: true }));
     return n;
-  }
+  },
+  3: s => ({ ...s, version: 3, cache: { ...(s.cache || {}), tx: ((s.cache || {}).tx || []).map(t => ({ ...t, gewollt: !!t.gewollt })) } })
 };
 function pflegeFromParts(t) { return t.cat === 'Lebensmittel' && Array.isArray(t.parts) ? (t.parts.find(p => p.cat === 'Pflege') || { amt: 0 }).amt : 0; }
 function migrate(s) {
@@ -307,6 +320,7 @@ function renderOverview() {
 }
 
 /* ---------- render: month ---------- */
+let onlyGewollt = false;
 let curMonth = dayStart(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 function renderMonth() {
   const el = $('#month');
@@ -315,21 +329,26 @@ function renderMonth() {
   const tot = Object.fromEntries(CATS.map(c => [c, 0]));
   for (const t of list) for (const p of parts(t)) tot[p.cat] = (tot[p.cat] || 0) + p.amt;
   const all = Object.values(tot).reduce((a, b) => a + b, 0);
+  const gew = list.filter(t => t.gewollt);
+  const gewSum = gew.reduce((s, t) => s + t.amount, 0);
+  const shown = onlyGewollt ? gew : list;
   const title = curMonth.toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
   let h = `<div class="mnav"><button class="btn btn-sm" id="mPrev" aria-label="Vorheriger Monat">‹</button><h2>${title}</h2><button class="btn btn-sm" id="mNext" aria-label="Nächster Monat">›</button></div>`;
   h += `<div class="tblwrap"><table><thead><tr><th>Kategorie</th><th class="num">Betrag</th></tr></thead><tbody>`;
   for (const c of CATS) h += `<tr><td><span class="badge c-${c}">${c}</span></td><td class="num">${chf(tot[c])}</td></tr>`;
   h += `</tbody><tfoot><tr><td>Total</td><td class="num" id="mTotal">${chf(all)}</td></tr></tfoot></table></div>`;
-  h += `<div class="lbl" style="margin-bottom:8px">Zahlungen (${list.length})</div><div class="tblwrap" id="txList">`;
-  if (!list.length) h += `<div class="empty">Keine Zahlungen in diesem Monat.</div>`;
-  for (const t of list) {
+  h += `<button class="gew" id="mGew" aria-pressed="${onlyGewollt}"><span><span class="lbl">Gewollt</span><small>${gew.length} ${gew.length === 1 ? 'Zahlung' : 'Zahlungen'} · Sparpotenzial</small></span><b id="mGewSum">${chf(gewSum)}</b></button>`;
+  h += `<div class="lbl" style="margin-bottom:8px">${onlyGewollt ? 'Nur gewollt' : 'Zahlungen'} (${shown.length})</div><div class="tblwrap" id="txList">`;
+  if (!shown.length) h += `<div class="empty">Keine ${onlyGewollt ? 'gewollten ' : ''}Zahlungen in diesem Monat.</div>`;
+  for (const t of shown) {
     const d = new Date(t.ts);
     const pf = t.cat === 'Lebensmittel' ? t.pflege : 0;
     const cat = t.cat || 'Offen';
-    h += `<div class="tx" data-id="${esc(t.id)}"><div><div class="m">${esc(t.merchant || '—')}</div><div class="s">${d.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} · <span class="c-${cat}">${cat}</span>${pf ? ` · davon Pflege ${chf(pf)}` : ''}${t.local ? ' · lokal' : ''}</div></div><div class="a">${chf(t.amount)}</div></div>`;
+    h += `<div class="tx" data-id="${esc(t.id)}"><div><div class="m">${esc(t.merchant || '—')}</div><div class="s">${d.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} · <span class="c-${cat}">${cat}</span>${pf ? ` · davon Pflege ${chf(pf)}` : ''}${t.gewollt ? ' · gewollt' : ''}${t.local ? ' · lokal' : ''}</div></div><div class="a">${chf(t.amount)}</div></div>`;
   }
   h += `</div>`;
   el.innerHTML = h;
+  $('#mGew').onclick = () => { onlyGewollt = !onlyGewollt; renderMonth(); };
   $('#mPrev').onclick = () => { curMonth = addMonths(curMonth, -1); renderMonth(); };
   $('#mNext').onclick = () => { curMonth = addMonths(curMonth, 1); renderMonth(); };
   el.querySelectorAll('.tx').forEach(n => n.onclick = () => openEdit(TX().find(t => t.id === n.dataset.id)));
@@ -419,38 +438,51 @@ function bindSlider(root, getAmount) {
   const s = root.querySelector('#pfl'); if (!s) return;
   s.oninput = () => { const a = getAmount(), v = Math.min(+s.value, a); root.querySelector('#sL').textContent = chf(r2(a - v)); root.querySelector('#sP').textContent = chf(r2(v)); };
 }
+function gewolltHtml(on) { return `<label class="check" for="gew"><input type="checkbox" id="gew" ${on ? 'checked' : ''}>Gewollt</label>`; }
+function bindCats(root, fn) {
+  root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { root.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.cat); });
+}
+// A worker older than 2.4.0 ignores "gewollt": say so instead of losing it silently.
+function savedToast(u, patch) { toast(patch.gewollt && u.gewollt === undefined ? '«Gewollt» nicht gespeichert: Worker aktualisieren' : 'Gespeichert'); }
 function catButtons(sel) { return `<div class="catgrid">${CATS.map(c => `<button class="btn ${c === sel ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('')}</div>`; }
 
-// After a payment exists in Notion: ask category (if unknown), then Pflege split (if Lebensmittel).
-function reviewPayment(t, suggestion) {
-  if (!t.cat) return askCategory(t, suggestion);
-  if (t.cat === 'Lebensmittel') return askSplit(t);
-  toast(`${chf(t.amount)} · ${t.cat}${t.rule ? ' (' + t.rule + ')' : ''}`);
-}
+// After a payment exists in Notion: ask category (if unknown), otherwise confirm the detected one.
+function reviewPayment(t, suggestion) { return t.cat ? askReview(t) : askCategory(t, suggestion); }
 function askCategory(t, suggestion) {
   const key = suggestion || suggestKey(t.merchant);
   const root = sheet(`<h2>${esc(t.merchant || 'Unbekannter Händler')}</h2><p class="muted sub">${chf(t.amount)} · Kategorie wählen</p>
   ${t.merchant ? `<div class="field"><label for="rKey">Merken für alle Händler mit</label><input id="rKey" value="${esc(key)}" autocapitalize="off"></div>` : ''}
-  ${catButtons()}<div class="actions"><button class="btn btn-ghost" id="later">Später</button></div>`);
+  ${gewolltHtml(false)}${catButtons()}<div class="actions"><button class="btn btn-ghost" id="later">Später</button></div>`);
   root.querySelectorAll('[data-cat]').forEach(b => b.onclick = async () => {
     const c = b.dataset.cat; const k = root.querySelector('#rKey') ? root.querySelector('#rKey').value.trim().toLowerCase() : '';
+    const patch = { cat: c, rule: k, gewollt: root.querySelector('#gew').checked };
     b.disabled = true;
     try {
-      const [u, rule] = await Promise.all([api('PATCH', '/tx/' + t.id, { cat: c, rule: k }), k ? api('PUT', '/rules', { key: k, category: c, example: t.merchant }) : null]);
+      const [u, rule] = await Promise.all([api('PATCH', '/tx/' + t.id, patch), k ? api('PUT', '/rules', { key: k, category: c, example: t.merchant }) : null]);
       upsertCache(u);
       if (rule) { S.cache.rules = S.cache.rules.filter(r => r.id !== rule.id).concat(rule); save(); }
       renderAll();
-      c === 'Lebensmittel' ? askSplit(u) : (closeSheet(), toast(`${chf(u.amount)} · ${c}`));
+      c === 'Lebensmittel' ? askReview({ ...u, gewollt: patch.gewollt }) : (closeSheet(), savedToast(u, patch));
     } catch (e) { b.disabled = false; toast(e.message); }
   });
   root.querySelector('#later').onclick = closeSheet;
 }
-function askSplit(t) {
-  const root = sheet(`<h2>${esc(t.merchant)}</h2><p class="muted sub">Lebensmittel${t.rule ? ' · erkannt als «' + esc(t.rule) + '»' : ''}</p><div class="amount-big" style="margin-bottom:24px">${chf(t.amount)}</div>${sliderHtml(t.amount, t.pflege || 0)}<div class="actions"><button class="btn" id="cancel">Fertig</button><button class="btn btn-primary" id="ok">Speichern</button></div>`);
-  bindSlider(root, () => t.amount);
+// Confirm a payment: category (exceptions change this payment only, never the rule), Pflege split, "gewollt"
+function askReview(t) {
+  let cat = t.cat;
+  const root = sheet(`<h2>${esc(t.merchant || 'Unbekannter Händler')}</h2><p class="muted sub">${t.rule ? 'Erkannt als «' + esc(t.rule) + '»' : 'Kategorie prüfen'}</p><div class="amount-big" style="margin-bottom:24px">${chf(t.amount)}</div>
+  <div class="field"><label>Kategorie</label>${catButtons(cat)}</div><div id="splitWrap"></div>${gewolltHtml(t.gewollt)}
+  <div class="actions"><button class="btn" id="cancel">Schliessen</button><button class="btn btn-primary" id="ok">Speichern</button></div>`);
+  const drawSplit = v => {
+    const w = root.querySelector('#splitWrap');
+    w.innerHTML = cat === 'Lebensmittel' ? sliderHtml(t.amount, v) : ''; bindSlider(w, () => t.amount);
+  };
+  drawSplit(t.pflege || 0);
+  bindCats(root, c => { if (c === cat) return; cat = c; drawSplit(0); });
   root.querySelector('#ok').onclick = async e => {
+    const patch = { cat, pflege: cat === 'Lebensmittel' ? r2(+root.querySelector('#pfl').value) : 0, gewollt: root.querySelector('#gew').checked };
     e.target.disabled = true;
-    try { upsertCache(await api('PATCH', '/tx/' + t.id, { pflege: r2(+root.querySelector('#pfl').value) })); closeSheet(); renderAll(); toast('Gespeichert'); }
+    try { const u = await api('PATCH', '/tx/' + t.id, patch); upsertCache(u); closeSheet(); renderAll(); savedToast(u, patch); }
     catch (err) { e.target.disabled = false; toast(err.message); }
   };
   root.querySelector('#cancel').onclick = closeSheet;
@@ -459,14 +491,14 @@ function askSplit(t) {
 // Manual add + edit share one form
 function openEdit(t) {
   const isNew = !t;
-  t = t || { amount: '', merchant: '', cat: 'Lebensmittel', pflege: 0, ts: new Date().toISOString() };
+  t = t || { amount: '', merchant: '', cat: 'Lebensmittel', pflege: 0, gewollt: false, ts: new Date().toISOString() };
   let cat = t.cat || '';
   const root = sheet(`<h2>${isNew ? 'Zahlung erfassen' : 'Zahlung bearbeiten'}</h2><p class="sub"></p>
   <div class="field"><label for="eA">Betrag CHF</label><input id="eA" inputmode="decimal" value="${t.amount}"></div>
   <div class="field"><label for="eM">Händler</label><input id="eM" value="${esc(t.merchant)}"></div>
   <div class="field"><label for="eD">Datum</label><input id="eD" type="datetime-local" value="${toLocalInput(t.ts)}"></div>
   <div class="field"><label>Kategorie</label>${catButtons(cat)}</div>
-  <div id="splitWrap"></div>
+  <div id="splitWrap"></div>${gewolltHtml(t.gewollt)}
   <div class="actions">${isNew || t.local ? '<button class="btn" id="cancel">Abbrechen</button>' : '<button class="btn btn-danger" id="del">Löschen</button>'}<button class="btn btn-primary" id="ok">Speichern</button></div>`);
   const amt = () => parseAmount(root.querySelector('#eA').value) || 0;
   const drawSplit = v => {
@@ -476,25 +508,24 @@ function openEdit(t) {
   };
   drawSplit(cat === 'Lebensmittel' ? t.pflege || 0 : 0);
   root.querySelector('#eA').oninput = () => drawSplit(+(root.querySelector('#pfl') || { value: 0 }).value);
-  root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
-    cat = b.dataset.cat; root.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('on', x === b)); drawSplit(0);
-  });
+  bindCats(root, c => { if (c === cat) return; cat = c; drawSplit(0); });
   root.querySelector('#ok').onclick = async e => {
     const a = amt(); if (!(a > 0)) { root.querySelector('#eA').focus(); return; }
     if (!cat) { toast('Kategorie wählen'); return; }
     const m = root.querySelector('#eM').value.trim();
     const d = new Date(root.querySelector('#eD').value); const ts = isNaN(d) ? new Date().toISOString() : d.toISOString();
     const pflege = cat === 'Lebensmittel' && root.querySelector('#pfl') ? r2(+root.querySelector('#pfl').value) : 0;
-    const patch = { amount: r2(a), merchant: m, cat, ts, pflege };
+    const patch = { amount: r2(a), merchant: m, cat, ts, pflege, gewollt: root.querySelector('#gew').checked };
     e.target.disabled = true;
     try {
+      let u;
       if (isNew) {
         if (!configured()) throw new Error('Nicht verbunden');
         const c = await api('POST', '/tx', { amount: a, merchant: m, date: ts, src: 'manual' });
-        upsertCache(await api('PATCH', '/tx/' + c.id, patch));
+        u = await api('PATCH', '/tx/' + c.id, patch);
       } else if (t.local) { throw new Error('Erst hochladen (Einstellungen)'); }
-      else upsertCache(await api('PATCH', '/tx/' + t.id, patch));
-      closeSheet(); renderAll(); toast('Gespeichert');
+      else u = await api('PATCH', '/tx/' + t.id, patch);
+      upsertCache(u); closeSheet(); renderAll(); savedToast(u, patch);
     } catch (err) { e.target.disabled = false; toast(err.message); }
   };
   if (root.querySelector('#cancel')) root.querySelector('#cancel').onclick = closeSheet;
@@ -522,9 +553,7 @@ async function handleIncoming() {
     const t = await api('POST', '/tx', body);
     upsertCache(t); renderAll();
     if (t.duplicate) { status('Bereits erfasst.'); return; }
-    if (!t.cat) return reviewPayment(t, t.suggestKey);
-    if (t.cat === 'Lebensmittel') return askSplit(t);
-    status(`Gespeichert als ${t.cat}${t.rule ? ' (erkannt: ' + t.rule + ')' : ''}.`);
+    reviewPayment(t, t.suggestKey);
   } catch (e) {
     S.queue.push({ qid: Date.now().toString(36), body }); save(); renderAll(); status('Nicht gesendet: ' + e.message + ' Zahlung ist vorgemerkt und wird beim nächsten Öffnen gesendet.', true);
   }

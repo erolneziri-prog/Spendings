@@ -9,7 +9,7 @@ Wallet-Transaktion ─► Kurzbefehl öffnet  …/?amount=…&merchant=…
                App (GitHub Pages) ──X-App-Key──► Cloudflare Worker ──► Notion (Zahlungen, Händler-Regeln)
 ```
 
-- `index.html`: App (Übersicht 1W/2W/1M, Monat, Einstellungen). Version 2.0.0, Datenschema v2.
+- `index.html`: App (Übersicht 1W/2W/1M, Monat, Einstellungen). Version 2.4.0, Datenschema v3.
 - `worker/worker.js`: API (`/tx`, `/rules`), Händler-Erkennung via `worker/match.js`.
 - `worker/bundle.js`: dieselbe API als eine Datei zum Einfügen im Cloudflare-Dashboard (generiert).
 
@@ -28,5 +28,9 @@ Wallet-Transaktion ─► Kurzbefehl öffnet  …/?amount=…&merchant=…
    Variablen `TX_DS`, `RULES_DS` (aus `wrangler.toml`) und Secrets `NOTION_TOKEN`, `APP_KEY` setzen.
 4. **App**: in Safari öffnen → Einstellungen → Worker-Adresse + App-Schlüssel → Speichern.
 5. **Kurzbefehl**: Anleitung in der App unter Einstellungen.
+
+## Update auf 2.4.0
+
+Notion-Datenbank *Zahlungen* braucht die Checkbox-Spalte `Gewollt`, erst danach den Worker neu deployen (`cd worker && npx wrangler deploy`).
 
 Secrets nie committen.
