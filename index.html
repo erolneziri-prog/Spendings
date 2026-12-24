@@ -68,8 +68,9 @@ label{display:block;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text
 .hidden{display:none!important}
 
 /* deviation bars */
-.cat-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
-.dev{display:grid;grid-template-columns:32px 1fr 56px 104px;gap:8px;align-items:center;margin-bottom:8px}
+.cat-head{display:grid;grid-template-columns:1fr 48px 64px;gap:8px;align-items:baseline;margin-bottom:16px}
+.cat-head .lbl{text-align:right;text-transform:none}
+.dev{display:grid;grid-template-columns:32px 1fr 48px 64px;gap:8px;align-items:center;margin-bottom:8px}
 .dev:last-child{margin-bottom:0}
 .dev .w{font-size:.6875rem;font-weight:500;letter-spacing:.08em;color:var(--text-secondary)}
 .track{position:relative;height:16px;background:var(--bg-secondary);border-radius:var(--r-full);overflow:hidden}
@@ -78,9 +79,10 @@ label{display:block;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text
 .track>i.lo{right:50%;background:var(--accent-sage)}
 .track>i.hi{left:50%;background:var(--accent-brick)}
 .dev .val,.dev .day{text-align:right;font-size:.8125rem;line-height:1.25}
-.dev .val small,.dev .day small{display:block;font-size:.6875rem;color:var(--text-secondary)}
+.dev .day{align-self:start}
+.dev .val small{display:block;font-size:.6875rem;color:var(--text-secondary)}
 .dev .val .pct-lo{color:var(--accent-sage)} .dev .val .pct-hi{color:var(--accent-brick)}
-.scale{display:grid;grid-template-columns:32px 1fr 56px 104px;gap:8px;margin-top:8px}
+.scale{display:grid;grid-template-columns:32px 1fr 48px 64px;gap:8px;margin-top:8px}
 .scale div{display:flex;justify-content:space-between;font-size:.6875rem;color:var(--text-muted)}
 
 /* month */
@@ -317,7 +319,7 @@ function renderOverview() {
   else if (!TX().length) h += `<div class="card empty">Noch keine Zahlungen.</div>`;
   if (S.queue.length) h += `<div class="card muted">${S.queue.length} Zahlung(en) warten auf Verbindung.</div>`;
   for (const c of CATS) {
-    h += `<div class="card" data-cat="${c}"><div class="cat-head"><h2>${c}</h2><span class="lbl">Ø pro Periode</span></div>`;
+    let rows = '', anyDay = false;
     for (const w of WINDOWS) {
       const s = stats(c, w);
       let bar = '', pctTxt = '<small>Aufbau</small>', cls = '';
@@ -328,10 +330,11 @@ function renderOverview() {
         else if (p > 0) { bar = `<i class="hi" style="width:${width}%"></i>`; cls = 'pct-hi'; }
         pctTxt = `<small class="${cls}">${s.pct === Infinity ? 'neu' : (s.pct > 0 ? '+' : '') + Math.round(s.pct) + '%'}</small>`;
       }
-      const day = s.pct !== null && s.pct < 0 ? `${num(dailyBudget(c, w, s.avg))}<small>pro Tag</small>` : '';
-      h += `<div class="dev" data-win="${w.label}"><span class="w">${w.label}</span><div class="track">${bar}</div><div class="day">${day}</div><div class="val">${chf(s.pct === null ? s.sum : s.avg)}${pctTxt}</div></div>`;
+      const day = s.pct !== null && s.pct < 0 ? num(dailyBudget(c, w, s.avg)) : '';
+      if (day) anyDay = true;
+      rows += `<div class="dev" data-win="${w.label}"><span class="w">${w.label}</span><div class="track">${bar}</div><div class="day">${day}</div><div class="val">${num(s.pct === null ? s.sum : s.avg)}${pctTxt}</div></div>`;
     }
-    h += `</div>`;
+    h += `<div class="card" data-cat="${c}"><div class="cat-head"><h2>${c}</h2><span class="lbl" aria-label="Tagesbudget">${anyDay ? 'Tag' : ''}</span><span class="lbl" aria-label="Durchschnitt pro Periode">Ø</span></div>${rows}</div>`;
   }
   h += `<div class="scale"><span></span><div><span>−${SCALE}%</span><span>0</span><span>+${SCALE}%</span></div><span></span><span></span></div>`;
   el.innerHTML = h;
