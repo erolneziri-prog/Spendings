@@ -68,8 +68,9 @@ label{display:block;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text
 .hidden{display:none!important}
 
 /* deviation bars */
-.cat-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
-.dev{display:grid;grid-template-columns:32px 1fr 104px;gap:8px;align-items:center;margin-bottom:8px}
+.cat-head{display:grid;grid-template-columns:1fr 48px 64px;gap:8px;align-items:baseline;margin-bottom:16px}
+.cat-head .lbl{text-align:right;text-transform:none}
+.dev{display:grid;grid-template-columns:32px 1fr 48px 64px;gap:8px;align-items:center;margin-bottom:8px}
 .dev:last-child{margin-bottom:0}
 .dev .w{font-size:.6875rem;font-weight:500;letter-spacing:.08em;color:var(--text-secondary)}
 .track{position:relative;height:16px;background:var(--bg-secondary);border-radius:var(--r-full);overflow:hidden}
@@ -77,10 +78,11 @@ label{display:block;font-size:.6875rem;font-weight:500;letter-spacing:.08em;text
 .track>i{position:absolute;top:0;bottom:0;border-radius:var(--r-full)}
 .track>i.lo{right:50%;background:var(--accent-sage)}
 .track>i.hi{left:50%;background:var(--accent-brick)}
-.dev .val{text-align:right;font-size:.8125rem;line-height:1.25}
+.dev .val,.dev .day{text-align:right;font-size:.8125rem;line-height:1.25}
+.dev .day{align-self:start}
 .dev .val small{display:block;font-size:.6875rem;color:var(--text-secondary)}
-.pct-lo{color:var(--accent-sage)} .pct-hi{color:var(--accent-brick)}
-.scale{display:grid;grid-template-columns:32px 1fr 104px;gap:8px;margin-top:8px}
+.dev .val .pct-lo{color:var(--accent-sage)} .dev .val .pct-hi{color:var(--accent-brick)}
+.scale{display:grid;grid-template-columns:32px 1fr 48px 64px;gap:8px;margin-top:8px}
 .scale div{display:flex;justify-content:space-between;font-size:.6875rem;color:var(--text-muted)}
 
 /* month */
@@ -159,7 +161,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.8125rem;background:var(
 
 <script type="module">
 import { suggestKey } from './worker/match.js';
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 const API_TIMEOUT = 15000;
 const DEFAULT_API = 'https://ausgaben-api.erol-neziri.workers.dev';
 const SCHEMA_VERSION = 3;
@@ -167,6 +169,7 @@ const KEY = 'wallet-tracker';
 const CATS = ['Lebensmittel', 'Pflege', 'Transport', 'Sonstiges'];
 const WINDOWS = [{ k: 'w1', label: '1W', days: 7 }, { k: 'w2', label: '2W', days: 14 }, { k: 'm1', label: '1M', days: 30 }];
 const DEFAULT_LOOKBACK = { w1: 1, w2: 2, m1: 3 };
+const DEFAULT_SAVING = 20; // % held back from the daily budget
 const SCALE = 50;
 
 /* ---------- storage + migrations ---------- */
@@ -174,7 +177,7 @@ const SCALE = 50;
 // v2: { config:{api,key}, cache:{tx,rules,at}, queue:[], legacy:{tx,rules}, settings }
 // v3: cache.tx[].gewollt (boolean, default false)
 function emptyState() {
-  return { version: SCHEMA_VERSION, config: { api: DEFAULT_API, key: '' }, cache: { tx: [], rules: [], at: null }, queue: [], legacy: { tx: [], rules: {} }, settings: { lookback: { ...DEFAULT_LOOKBACK } } };
+  return { version: SCHEMA_VERSION, config: { api: DEFAULT_API, key: '' }, cache: { tx: [], rules: [], at: null }, queue: [], legacy: { tx: [], rules: {} }, settings: { lookback: { ...DEFAULT_LOOKBACK }, saving: DEFAULT_SAVING } };
 }
 const MIGRATIONS = {
   1: s => ({ ...s, version: 1, tx: Array.isArray(s.tx) ? s.tx : [], rules: s.rules || {} }),
@@ -245,7 +248,8 @@ function upsertCache(t) { const i = S.cache.tx.findIndex(x => x.id === t.id); if
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 const r2 = n => Math.round(n * 100) / 100;
-const chf = n => 'CHF ' + (n || 0).toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = n => (n || 0).toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const chf = n => 'CHF ' + num(n);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function parseAmount(raw) {
   if (raw == null) return NaN;
@@ -291,6 +295,22 @@ function stats(cat, win, now = new Date()) {
   return { cur, ref, avg, pct: (cur - ref) / ref * 100 };
 }
 
+// Calendar period of a row: 1W = Mon-Sun, 2W = fixed two-week block from a Monday, 1M = calendar month.
+// The comparison windows are rolling and have no days left, so the daily budget needs a real end date.
+function period(win, now = new Date()) {
+  const today = dayStart(now);
+  if (win.k === 'm1') { const from = new Date(today.getFullYear(), today.getMonth(), 1); return { from, to: addMonths(from, 1) }; }
+  const dayNo = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 864e5 - 4; // 0 = Monday 1970-01-05
+  const from = addDays(today, -(dayNo % win.days));
+  return { from, to: addDays(from, win.days) };
+}
+// (period average - spent so far) / days left including today, minus the saving percentage
+function dailyBudget(cat, win, avg, now = new Date()) {
+  const today = dayStart(now), { from, to } = period(win, now);
+  const left = Math.round((to - today) / 864e5);
+  return Math.max(0, (avg - sumBetween(cat, from, addDays(today, 1))) / left * (1 - S.settings.saving / 100));
+}
+
 /* ---------- render: overview ---------- */
 function renderOverview() {
   const el = $('#overview');
@@ -299,7 +319,7 @@ function renderOverview() {
   else if (!TX().length) h += `<div class="card empty">Noch keine Zahlungen.</div>`;
   if (S.queue.length) h += `<div class="card muted">${S.queue.length} Zahlung(en) warten auf Verbindung.</div>`;
   for (const c of CATS) {
-    h += `<div class="card" data-cat="${c}"><div class="cat-head"><h2>${c}</h2><span class="lbl">Ø pro Periode</span></div>`;
+    let rows = '', anyDay = false;
     for (const w of WINDOWS) {
       const s = stats(c, w);
       let bar = '', pctTxt = '<small>Aufbau</small>', cls = '';
@@ -310,11 +330,13 @@ function renderOverview() {
         else if (p > 0) { bar = `<i class="hi" style="width:${width}%"></i>`; cls = 'pct-hi'; }
         pctTxt = `<small class="${cls}">${s.pct === Infinity ? 'neu' : (s.pct > 0 ? '+' : '') + Math.round(s.pct) + '%'}</small>`;
       }
-      h += `<div class="dev" data-win="${w.label}"><span class="w">${w.label}</span><div class="track">${bar}</div><div class="val">${chf(s.pct === null ? s.sum : s.avg)}${pctTxt}</div></div>`;
+      const day = s.pct !== null && s.pct < 0 ? num(dailyBudget(c, w, s.avg)) : '';
+      if (day) anyDay = true;
+      rows += `<div class="dev" data-win="${w.label}"><span class="w">${w.label}</span><div class="track">${bar}</div><div class="day">${day}</div><div class="val">${num(s.pct === null ? s.sum : s.avg)}${pctTxt}</div></div>`;
     }
-    h += `</div>`;
+    h += `<div class="card" data-cat="${c}"><div class="cat-head"><h2>${c}</h2><span class="lbl" aria-label="Tagesbudget">${anyDay ? 'Tag' : ''}</span><span class="lbl" aria-label="Durchschnitt pro Periode">Ø</span></div>${rows}</div>`;
   }
-  h += `<div class="scale"><span></span><div><span>−${SCALE}%</span><span>0</span><span>+${SCALE}%</span></div><span></span></div>`;
+  h += `<div class="scale"><span></span><div><span>−${SCALE}%</span><span>0</span><span>+${SCALE}%</span></div><span></span><span></span></div>`;
   el.innerHTML = h;
   el.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
 }
@@ -370,6 +392,7 @@ function renderSettings() {
   if (S.legacy.tx.length) h += `<div class="card"><h2 style="margin-bottom:8px">Lokale Daten</h2><p class="muted" style="margin-bottom:16px">${S.legacy.tx.length} Zahlungen aus Version 1 sind nur auf diesem Gerät.</p><button class="btn" id="upLegacy">Nach Notion hochladen</button></div>`;
   h += `<div class="card"><h2 style="margin-bottom:16px">Referenz-Zeitraum</h2>`;
   for (const w of WINDOWS) h += `<div class="field"><label for="lb-${w.k}">${w.label} vergleichen mit</label><select id="lb-${w.k}" data-k="${w.k}">${opt(lb[w.k])}</select></div>`;
+  h += `</div><div class="card"><h2 style="margin-bottom:16px">Tagesbudget</h2><div class="field"><label for="saving">Sparabzug in %</label><input id="saving" type="number" inputmode="numeric" min="0" max="100" step="1" value="${S.settings.saving}"></div><p class="muted">Erscheint neben der Summe, wenn du unter dem Durchschnitt liegst.</p>`;
   h += `</div><div class="card"><h2 style="margin-bottom:8px">Händler-Regeln</h2><p class="muted" style="margin-bottom:8px">Ein Muster passt auf alle ähnlichen Händlernamen, z. B. «migros» auf «MIGROS M ZUERICH HB».</p>`;
   h += rules.length ? rules.map(r => `<div class="rule"><span>${esc(r.key)}<br><small class="muted">${esc(r.example)}</small></span><div class="row" style="flex:0 0 auto"><select data-rule="${esc(r.id)}" style="width:auto;padding:8px 12px;font-size:.875rem">${CATS.map(x => `<option ${x === r.category ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="btn btn-sm btn-ghost btn-danger" data-delrule="${esc(r.id)}" aria-label="Regel löschen">✕</button></div></div>`).join('') : `<div class="muted">Noch keine. Werden beim ersten Kauf gelernt.</div>`;
   h += `</div><div class="card"><h2 style="margin-bottom:16px">Export</h2><button class="btn" id="expBtn">JSON exportieren</button><p class="muted" style="margin-top:16px">App ${APP_VERSION} · Schema v${SCHEMA_VERSION}</p></div>`;
@@ -390,6 +413,11 @@ function renderSettings() {
     toast(syncState.ok ? 'Verbunden' : 'Fehler: ' + syncState.msg);
   };
   el.querySelectorAll('select[data-k]').forEach(s => s.onchange = () => { S.settings.lookback[s.dataset.k] = +s.value; save(); renderAll(); });
+  $('#saving').onchange = e => {
+    const v = parseFloat(e.target.value);
+    if (v >= 0 && v <= 100) { S.settings.saving = v; save(); renderOverview(); } else toast('0 bis 100 eingeben');
+    e.target.value = S.settings.saving;
+  };
   el.querySelectorAll('select[data-rule]').forEach(s => s.onchange = async () => {
     const r = S.cache.rules.find(x => x.id === s.dataset.rule);
     try { await api('PUT', '/rules', { key: r.key, category: s.value, example: r.example }); r.category = s.value; save(); toast('Regel gespeichert'); } catch (e) { toast(e.message); }
