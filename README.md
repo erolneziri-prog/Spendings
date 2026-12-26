@@ -9,7 +9,8 @@ Wallet-Transaktion ─► Kurzbefehl öffnet  …/?amount=…&merchant=…
                App (GitHub Pages) ──X-App-Key──► Cloudflare Worker ──► Notion (Zahlungen, Händler-Regeln)
 ```
 
-- `index.html`: App (Übersicht 1W/2W/1M, Monat, Einstellungen). Version 2.5.0, Datenschema v3.
+- `index.html`: App (Übersicht 1W/2W/1M, Monat, Einstellungen). Version 2.6.0, Datenschema v3.
+  Vergleich: laufende Kalenderperiode (Woche ab Montag, 2-Wochen-Block ab Montag, Monat ab dem 1.) gegen den Durchschnitt abgeschlossener Perioden.
 - `worker/worker.js`: API (`/tx`, `/rules`), Händler-Erkennung via `worker/match.js`.
 - `worker/bundle.js`: dieselbe API als eine Datei zum Einfügen im Cloudflare-Dashboard (generiert).
 
